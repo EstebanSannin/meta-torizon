@@ -6,6 +6,7 @@ SRC_URI:append = " \
     file://0001-tmpfiles-tmp.conf-reduce-cleanup-age-to-half.patch \
     file://0002-systemd-networkd-wait-online.service.in-use-any-by-d.patch \
     file://0003-emergency-rescue.service.in-Use-torizon-specific-scr.patch \
+    file://80-torizon-networkd.preset \
     file://systemd-timesyncd-update.service \
     file://torizon-recover \
 "
@@ -44,16 +45,6 @@ pkg_postinst:${PN}:append () {
 	fi
 }
 
-pkg_postinst:${PN}-networkd:append () {
-	if ${@bb.utils.contains('DISTRO_FEATURES','systemd','true','false',d)}; then
-		if [ -n "$D" ]; then
-			OPTS="--root=$D"
-		fi
-		# Disable systemd-networkd-wait-online.service to avoid long boot times when networking is unplugged
-		systemctl $OPTS disable systemd-networkd-wait-online.service
-	fi
-}
-
 # This allows for udevd automounting with mounts accessible to all.
 do_configure:prepend() {
     sed -i '/PrivateMounts=yes/d' ${S}/units/systemd-udevd.service.in
@@ -76,4 +67,19 @@ do_install:append() {
     sed -i -e "s/^.*SaveIntervalSec.*$/SaveIntervalSec=3600/" ${D}${sysconfdir}/systemd/timesyncd.conf
 
     install -m 755 ${UNPACKDIR}/torizon-recover ${D}${nonarch_libdir}/systemd
+
+    # Keep systemd-networkd-wait-online.service disabled: networkd manages no
+    # link and NetworkManager-wait-online.service provides network-online.target.
+    # A postinst "disable" is not enough, enabling systemd-networkd.service and
+    # the preset-all in do_rootfs enable it again through Also= and
+    # 90-systemd.preset.
+    if ${@bb.utils.contains('PACKAGECONFIG', 'networkd', 'true', 'false', d)}; then
+        sed -i '/^Also=systemd-networkd-wait-online.service$/d' ${D}${systemd_system_unitdir}/systemd-networkd.service
+        if grep -q '^Also=.*systemd-networkd-wait-online' ${D}${systemd_system_unitdir}/systemd-networkd.service; then
+            bbfatal "systemd-networkd.service still lists systemd-networkd-wait-online.service in Also="
+        fi
+        install -m 0644 ${UNPACKDIR}/80-torizon-networkd.preset ${D}${systemd_unitdir}/system-preset/
+    fi
 }
+
+FILES:${PN}-networkd += "${systemd_unitdir}/system-preset/80-torizon-networkd.preset"

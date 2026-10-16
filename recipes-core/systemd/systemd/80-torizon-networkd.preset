@@ -1,0 +1,3 @@
+# NetworkManager-wait-online.service provides network-online.target on
+# Torizon. This takes precedence over the enable line in 90-systemd.preset.
+disable systemd-networkd-wait-online.service
