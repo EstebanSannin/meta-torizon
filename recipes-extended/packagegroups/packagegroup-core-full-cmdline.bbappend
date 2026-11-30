@@ -11,6 +11,7 @@ RDEPENDS:packagegroup-core-full-cmdline-utils:remove = "\
     mc-helpers-perl \
     mc-shell \
     sed \
+    tar \
 "
 
 RDEPENDS:packagegroup-core-full-cmdline-multiuser:remove = "\
